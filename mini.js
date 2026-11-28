@@ -42,11 +42,13 @@ window.MiniTimer = (() => {
     const d = win.document, s = app.state;
     const $ = id => d.getElementById(id);
     const m = Math.floor(s.timeLeft / 60), sec = s.timeLeft % 60;
+    const flow = s.mode === 'flow';
     $('m-time').textContent = `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
     const total = s.adjustedTotal || ((s.mode === 'work' ? s.settings.work : s.mode === 'shortBreak' ? s.settings.short : s.settings.long) * 60);
-    const p = total > 0 ? Math.min(1, s.timeLeft / total) : 1;
+    const lap = s.settings.work * 60;
+    const p = flow ? (s.timeLeft === 0 ? 0 : ((s.timeLeft % lap) || lap) / lap) : (total > 0 ? Math.min(1, s.timeLeft / total) : 1);
     $('m-prog').setAttribute('stroke-dashoffset', String(C - p * C));
-    $('m-mode').textContent = s.mode === 'work' ? 'Focus' : s.mode === 'shortBreak' ? 'Short break' : 'Long break';
+    $('m-mode').textContent = flow ? 'Flow' : s.mode === 'work' ? 'Focus' : s.mode === 'shortBreak' ? 'Short break' : 'Long break';
     const main = document.getElementById('session-text');
     $('m-session').textContent = main ? main.textContent : '';
     const t = $('m-toggle');

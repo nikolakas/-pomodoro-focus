@@ -43,8 +43,10 @@ window.StudyRoom = (() => {
   function timerLive() {
     const s = app.state;
     const total = s.adjustedTotal || ((s.mode === 'work' ? s.settings.work : s.mode === 'shortBreak' ? s.settings.short : s.settings.long) * 60);
-    const endsAt = s.isRunning && s.sessionStartTime ? s.sessionStartTime + s.sessionTotalSeconds * 1000 : null;
-    return { mode: s.mode, running: !!s.isRunning, endsAt, left: s.timeLeft, total };
+    const flow = s.mode === 'flow';
+    // Flow counts up: endsAt carries the moment it was at 0:00 instead.
+    const endsAt = s.isRunning && s.sessionStartTime ? s.sessionStartTime + (flow ? -1 : 1) * s.sessionTotalSeconds * 1000 : null;
+    return { mode: s.mode, running: !!s.isRunning, endsAt, left: s.timeLeft, total: flow ? null : total };
   }
   async function write(live) {
     if (!st.user || !db()) return;
@@ -74,9 +76,13 @@ window.StudyRoom = (() => {
     st.applying = true;
     try {
       if (s.mode !== h.mode) app.setMode(h.mode);
-      const rem = h.running && h.endsAt ? Math.max(0, Math.round((h.endsAt - Date.now()) / 1000)) : (h.left || 0);
+      const flow = h.mode === 'flow';
+      const rem = h.running && h.endsAt
+        ? Math.max(0, Math.round((flow ? Date.now() - h.endsAt : h.endsAt - Date.now()) / 1000))
+        : (h.left || 0);
       if (h.running) {
         if (!s.isRunning) { s.timeLeft = rem; app.startTimer(true); }
+        else if (flow && Math.abs(s.timeLeft - rem) < 2) { app.updateTimeDisplay(); return; }
         // Re-anchor like ±5 min does, so no partial session is recorded.
         s.timeLeft = rem; s.sessionStartTime = Date.now(); s.sessionTotalSeconds = rem;
       } else {
@@ -159,6 +165,10 @@ window.StudyRoom = (() => {
     if (!fresh(l)) return null;
     if (!l.host) return { text: 'In a study room', room: l.room };
     const mins = l.running && l.endsAt ? Math.max(0, Math.ceil((l.endsAt - Date.now()) / 60000)) : Math.ceil((l.left || 0) / 60);
+    if (l.mode === 'flow') {
+      const m = l.running && l.endsAt ? Math.floor((Date.now() - l.endsAt) / 60000) : Math.floor((l.left || 0) / 60);
+      return { text: l.running ? `In flow \u00b7 ${m} min` : 'Room open \u00b7 paused', room: l.room };
+    }
     const what = l.mode === 'work' ? 'Focusing' : 'On a break';
     return { text: l.running ? `${what} · ${mins} min left` : 'Room open · paused', room: l.room };
   }

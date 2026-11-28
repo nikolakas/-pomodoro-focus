@@ -2223,8 +2223,16 @@ setMode(mode, preserveTime = false) {
     const m = mode === 'work' ? this.state.settings.work :
               mode === 'shortBreak' ? this.state.settings.short : this.state.settings.long;
 
-    if (!preserveTime || this.state.timeLeft <= 0) {
+    if (mode === 'flow') {
+        if (!preserveTime) this.state.timeLeft = 0;
+    } else if (!preserveTime || this.state.timeLeft <= 0) {
         this.state.timeLeft = m * 60;
+    }
+    // In Flow the skip button is "Finish": log what you did and take a break.
+    const skipBtn = document.getElementById('btn-skip');
+    if (skipBtn) {
+        skipBtn.title = mode === 'flow' ? 'Finish — log this session' : 'Skip';
+        skipBtn.setAttribute('aria-label', mode === 'flow' ? 'Finish and log this flow session' : 'Skip to next phase');
     }
 
     this.updateTimeDisplay();
@@ -2233,6 +2241,7 @@ setMode(mode, preserveTime = false) {
     let label = 'Focus Time';
     if (mode === 'shortBreak') label = 'Short Break';
     else if (mode === 'longBreak') label = 'Long Break';
+    else if (mode === 'flow') label = 'Flow · counting up';
     this.elements.label.textContent = label;
 
     if (wasRunning) {
@@ -2302,7 +2311,7 @@ toggleTimer() {
 },
 
     startTimer(isRestore = false) {
-    if (this.state.timeLeft <= 0) {
+    if (this.state.timeLeft <= 0 && this.state.mode !== 'flow') {
         this.setMode(this.state.mode || 'work');
     }
 
@@ -2350,6 +2359,17 @@ toggleTimer() {
         this.state.sessionStartTime = Date.now();
         this.state.sessionTotalSeconds = this.state.timeLeft;
         clearInterval(this.state.timer);
+        if (this.state.mode === 'flow') {
+            // Count up from wall-clock time; there is no end, you press Finish.
+            this.state.timer = setInterval(() => {
+                const elapsed = Math.floor((Date.now() - this.state.sessionStartTime) / 1000);
+                this.state.timeLeft = this.state.sessionTotalSeconds + elapsed;
+                this.saveSessionState();
+                this.updateTimeDisplay();
+                this.updateRing();
+            }, 500);
+            return;
+        }
         this.state.timer = setInterval(() => {
             // Derive timeLeft from real wall-clock elapsed time so background
             // tab throttling never causes the timer to drift or run slow.
@@ -2397,6 +2417,7 @@ toggleTimer() {
     },
 
     skipSession() {
+        if (this.state.mode === 'flow') { this.finishFlow(); return; }
         const totalSecs = this.state.adjustedTotal || (this.state.settings.work * 60);
         this.state.elapsedFocusMinutes = Math.max(0, Math.round((totalSecs - this.state.timeLeft) / 60));
 		this.state.timeLeft = 0;
@@ -2404,10 +2425,43 @@ toggleTimer() {
         this.onTimerComplete();
     },
 
+    // Flow (count-up) finish: log the minutes as a focus session, then offer a
+    // break sized to the work (Flowtime rule of thumb: about 1/5, 5-30 min).
+    finishFlow() {
+        const secs = this.state.timeLeft;
+        if (this.state.isRunning) this.stopTimer();
+        const mins = Math.round(secs / 60);
+        if (secs < 60) {
+            this.setMode('flow');
+            this.showToast('Flow reset', 'Under a minute, so nothing was logged.', '⏱');
+            return;
+        }
+        this.recordSession(mins, 'focus');
+        this.addXp(Math.max(1, Math.round(mins / 25 * 15)));
+        if (mins >= 10) { this.state.sessionsToday++; this.state.totalSessions++; }
+        this.saveStats();
+        const user = window.firebaseAuth?.currentUser;
+        if (user) { this.saveToFirestore(user.uid); this.publishLeaderboard(user.uid); }
+        localStorage.removeItem('pomodoro_session');
+        this.playAudio(this.state.settings.sound);
+        const brk = Math.min(30, Math.max(5, Math.round(mins / 5)));
+        this.state.modeTimers.flow = null;
+        this.setMode('shortBreak');
+        this.state.timeLeft = brk * 60;
+        this.state.adjustedTotal = brk * 60;
+        this.updateTimeDisplay(); this.updateRing();
+        this.updateSessionCounter();
+        this.checkAchievements();
+        const h = Math.floor(mins / 60), m = mins % 60;
+        this.showToast(`${h ? h + ' h ' : ''}${m} min of flow logged`, `Take a ${brk}-minute break. Press start when you're ready.`, '✓');
+        if (this.state.settings.autoStart) setTimeout(() => this.startTimer(), 1500);
+    },
+
     adjustTimer(deltaSecs) {
         // Works paused too: the new time is simply where the timer resumes from.
         const newTime = this.state.timeLeft + deltaSecs;
-        if (newTime < 10) return;
+        if (this.state.mode === 'flow' && newTime < 0) return;
+        if (this.state.mode !== 'flow' && newTime < 10) return;
 
         if (!this.state.adjustedTotal) {
             this.state.adjustedTotal = (this.state.mode === 'work' ? this.state.settings.work :
@@ -2539,7 +2593,8 @@ saveSessionState() {
         currentIntention: this.state.currentIntention,
         currentSubtasks: this.state.currentSubtasks,
         timeAdjustment: this.state.timeAdjustment,
-        adjustedTotal: this.state.adjustedTotal
+        adjustedTotal: this.state.adjustedTotal,
+        savedAt: Date.now()
     }));
 },
 
@@ -2560,6 +2615,9 @@ restoreSessionState() {
 
         this.setMode(s.mode, true);
 
+        if (s.mode === 'flow' && s.isRunning && s.savedAt && typeof s.timeLeft === 'number') {
+            s.timeLeft += Math.max(0, Math.floor((Date.now() - s.savedAt) / 1000));
+        }
         if (typeof s.timeLeft === 'number' && s.timeLeft > 0) {
             this.state.timeLeft = s.timeLeft;
             this.updateTimeDisplay();
@@ -2573,16 +2631,28 @@ restoreSessionState() {
     // VISUALS & EFFECTS
     // ===================================
 updateTimeDisplay() {
-    const m = Math.floor(this.state.timeLeft / 60);
-    const s = this.state.timeLeft % 60;
-    this.elements.time.textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    const t = this.state.timeLeft;
+    const s = t % 60;
+    if (this.state.mode === 'flow' && t >= 3600) {
+        const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60);
+        this.elements.time.textContent = `${h}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    } else {
+        const m = Math.floor(t / 60);
+        this.elements.time.textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+    }
+    this.elements.time.classList.toggle('time-long', this.elements.time.textContent.length > 5);
     document.title = `${this.elements.time.textContent} - Pomodoro`;
 },
 
     updateRing() {
         const total = this.state.adjustedTotal || ((this.state.mode === 'work' ? this.state.settings.work :
                 this.state.mode === 'shortBreak' ? this.state.settings.short : this.state.settings.long) * 60);
-        const p = total > 0 ? Math.min(1, this.state.timeLeft / total) : 1;
+        let p = total > 0 ? Math.min(1, this.state.timeLeft / total) : 1;
+        if (this.state.mode === 'flow') {
+            // Fills up once per focus length (e.g. every 25 min), then starts a new lap.
+            const lap = this.state.settings.work * 60;
+            p = this.state.timeLeft === 0 ? 0 : ((this.state.timeLeft % lap) || lap) / lap;
+        }
         const offset = 753.98 - (p * 753.98);
         this.elements.progress.setAttribute('stroke-dashoffset', offset);
         if (this.elements.glow) this.elements.glow.setAttribute('stroke-dashoffset', offset);

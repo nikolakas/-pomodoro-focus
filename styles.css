@@ -1105,7 +1105,7 @@ kbd { background: var(--bg-primary); padding: 2px 6px; border-radius: 4px; font-
 
     /* Mode buttons */
     .mode-selector { gap: 6px; margin-bottom: 1rem; }
-    .mode-btn { padding: 7px 14px; font-size: 0.82rem; }
+    .mode-btn { padding: 7px 10px; font-size: 0.78rem; white-space: nowrap; }
 
     /* Controls */
     .controls { gap: 6px; margin: 1rem auto; padding: 8px 10px; }
@@ -3636,3 +3636,8 @@ body.zen-mode .room-pill { display: none; }
 .friend-live:empty { display: none; }
 .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #34d399; box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.18); }
 .friend-live .room-join { padding: 0.2rem 0.6rem; font-size: 0.74rem; }
+
+/* ===== FLOW (count-up) ===== */
+body[data-mode="flow"] .timer-label, body[data-mode="flow"] #timer-label { letter-spacing: 0.08em; }
+.timer-time.time-long { font-size: clamp(2.6rem, 7vw, 3.5rem); }
+@media (max-width: 768px) { .timer-time.time-long { font-size: clamp(1.8rem, 7vw, 2.8rem); } }
