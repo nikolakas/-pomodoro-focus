@@ -490,65 +490,7 @@ body.timer-running .controls { border-color: color-mix(in srgb, var(--mode-accen
     gap: clamp(6px, 2.5vw, 26px);
     margin-bottom: 4px;
 }
-.btn-time-adjust {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 1px;
-    width: 46px;
-    height: 46px;
-    border-radius: 50%;
-    border: 1px solid var(--border);
-    background: var(--surface-1);
-    cursor: pointer;
-    flex-shrink: 0;
-    transition: border-color 0.2s ease, background 0.2s ease, transform 0.18s cubic-bezier(0.22,1,0.36,1), box-shadow 0.2s ease;
-    user-select: none;
-    -webkit-tap-highlight-color: transparent;
-}
-.btn-time-adjust .adjust-icon {
-    font-size: 1.15rem;
-    line-height: 1;
-    font-weight: 300;
-    color: var(--text-secondary);
-    transition: color 0.2s, transform 0.18s;
-}
-.btn-time-adjust .adjust-label {
-    font-size: 0.52rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    color: var(--text-muted);
-    transition: color 0.2s;
-    text-transform: uppercase;
-}
-.btn-time-adjust:hover {
-    border-color: color-mix(in srgb, var(--mode-accent) 55%, transparent);
-    background: color-mix(in srgb, var(--mode-accent) 10%, transparent);
-    transform: scale(1.08);
-    box-shadow: none;
-}
-.btn-time-adjust:hover .adjust-icon,
-.btn-time-adjust:hover .adjust-label { color: var(--mode-accent); }
-.btn-time-adjust:hover .adjust-icon { transform: scale(1.1); }
-.btn-time-adjust:active { transform: scale(0.93); transition-duration: 0.08s; }
-
-/* When timer is running — come alive */
-body.timer-running .btn-time-adjust {
-    border-color: color-mix(in srgb, var(--mode-accent) 34%, transparent);
-}
-body.timer-running .btn-time-adjust .adjust-icon,
-body.timer-running .btn-time-adjust .adjust-label {
-    color: var(--mode-accent);
-}
-body.timer-running .btn-time-adjust:hover {
-    background: var(--mode-accent);
-    border-color: var(--mode-accent);
-    box-shadow: none;
-    transform: scale(1.1);
-}
-body.timer-running .btn-time-adjust:hover .adjust-icon,
-body.timer-running .btn-time-adjust:hover .adjust-label { color: #fff; }
+/* ±5 buttons: see "TIME ADJUST" at the end */
 
 .developer-credit {
     display: flex;
@@ -1099,9 +1041,6 @@ kbd { background: var(--bg-primary); padding: 2px 6px; border-radius: 4px; font-
     .timer-container { width: min(64vw, 250px); }
     .timer-time { font-size: clamp(2.2rem, 9vw, 3.6rem); }
     .timer-label { font-size: 0.62rem; margin-top: 9px; }
-    .btn-time-adjust { width: 42px; height: 42px; border-radius: 50%; gap: 0; }
-    .btn-time-adjust .adjust-icon { font-size: 1.05rem; }
-    .btn-time-adjust .adjust-label { font-size: 0.52rem; }
 
     /* Mode buttons */
     .mode-selector { gap: 6px; margin-bottom: 1rem; }
@@ -1149,9 +1088,6 @@ kbd { background: var(--bg-primary); padding: 2px 6px; border-radius: 4px; font-
     .timer-zone { gap: 7px; }
     .timer-container { width: min(62vw, 215px); }
     .timer-time { font-size: clamp(2rem, 10vw, 2.8rem); }
-    .btn-time-adjust { width: 38px; height: 38px; border-radius: 50%; gap: 0; }
-    .btn-time-adjust .adjust-icon { font-size: 0.95rem; }
-    .btn-time-adjust .adjust-label { font-size: 0.48rem; }
     .controls { gap: 4px; padding: 7px 9px; margin: 0.85rem auto; }
     .btn-primary { width: 60px; height: 60px; }
     .btn-secondary { width: 42px; height: 42px; }
@@ -3410,7 +3346,7 @@ body.has-scene .timer-container::before {
   backdrop-filter: blur(14px) saturate(1.15); -webkit-backdrop-filter: blur(14px) saturate(1.15);
 }
 body.has-scene .btn-time-adjust { background: rgba(10, 13, 22, 0.55); border-color: rgba(255, 255, 255, 0.14); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
-body.has-scene .btn-time-adjust .adjust-icon, body.has-scene .btn-time-adjust .adjust-label { color: rgba(255, 255, 255, 0.85); }
+
 body.has-scene .session-text { color: rgba(255, 255, 255, 0.78); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7); }
 body.has-scene .dot:not(.active) { background: rgba(255, 255, 255, 0.28); }
 body.has-scene .quote-display p { color: rgba(255, 255, 255, 0.78); }
@@ -3641,3 +3577,35 @@ body.zen-mode .room-pill { display: none; }
 body[data-mode="flow"] .timer-label, body[data-mode="flow"] #timer-label { letter-spacing: 0.08em; }
 .timer-time.time-long { font-size: clamp(2.6rem, 7vw, 3.5rem); }
 @media (max-width: 768px) { .timer-time.time-long { font-size: clamp(1.8rem, 7vw, 2.8rem); } }
+
+/* ===== TIME ADJUST (±5) — quiet glass pills beside the ring ===== */
+.btn-time-adjust {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  width: 42px; height: 60px; padding: 0; flex-shrink: 0; cursor: pointer;
+  border-radius: 999px; border: 1px solid var(--glass-border, rgba(255,255,255,.1));
+  background: var(--glass-bg, rgba(255,255,255,.04));
+  backdrop-filter: var(--glass-blur, blur(12px)); -webkit-backdrop-filter: var(--glass-blur, blur(12px));
+  color: var(--text-secondary); user-select: none; -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  transition: opacity var(--dur-2, .2s), color var(--dur-2, .2s), border-color var(--dur-2, .2s),
+              background-color var(--dur-2, .2s), transform var(--dur-1, .12s) var(--ease-out, ease-out);
+}
+.btn-time-adjust .adjust-icon { display: block; transition: transform var(--dur-2, .2s) var(--ease-out, ease-out); }
+.btn-time-adjust .adjust-label {
+  font-family: var(--font-mono); font-size: 0.68rem; font-weight: 600; line-height: 1;
+  letter-spacing: 0; font-variant-numeric: tabular-nums; text-transform: none; opacity: .75;
+}
+.btn-time-adjust:hover, .btn-time-adjust:focus-visible {
+  color: var(--text-primary);
+  border-color: color-mix(in srgb, var(--mode-accent) 40%, transparent);
+  background: color-mix(in srgb, var(--mode-accent) 9%, var(--glass-bg, transparent));
+}
+.btn-time-adjust:hover .adjust-icon { transform: scale(1.12); }
+.btn-time-adjust--add:hover .adjust-icon { transform: rotate(90deg) scale(1.12); }
+.btn-time-adjust:active { transform: scale(0.92); }
+.btn-time-adjust:focus-visible { outline: 2px solid color-mix(in srgb, var(--mode-accent) 60%, transparent); outline-offset: 2px; }
+/* While running, a touch of the mode colour so they read as part of the timer. */
+body.timer-running .btn-time-adjust .adjust-icon { color: var(--mode-accent); }
+@media (max-width: 768px) { .btn-time-adjust { width: 36px; height: 52px; } }
+@media (max-width: 400px) { .btn-time-adjust { width: 32px; height: 46px; gap: 2px; } .btn-time-adjust .adjust-icon { width: 14px; height: 14px; } }
+@media (prefers-reduced-motion: reduce) { .btn-time-adjust .adjust-icon { transition: none; } }
