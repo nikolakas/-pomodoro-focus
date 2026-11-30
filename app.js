@@ -1202,10 +1202,17 @@ inputs.forEach(input => input.addEventListener('change', () => this.saveSettings
       // don't wait up to 500ms for the next interval tick.
       if (this.state.isRunning && this.state.sessionStartTime) {
         const elapsed = Math.floor((Date.now() - this.state.sessionStartTime) / 1000);
-        this.state.timeLeft = Math.max(0, this.state.sessionTotalSeconds - elapsed);
-        this.updateTimeDisplay();
-        this.updateRing();
-        if (this.state.timeLeft <= 0) this.onTimerComplete();
+        if (this.state.mode === 'flow') {
+          // Flow counts up and never completes on its own.
+          this.state.timeLeft = this.state.sessionTotalSeconds + elapsed;
+          this.updateTimeDisplay();
+          this.updateRing();
+        } else {
+          this.state.timeLeft = Math.max(0, this.state.sessionTotalSeconds - elapsed);
+          this.updateTimeDisplay();
+          this.updateRing();
+          if (this.state.timeLeft <= 0) this.onTimerComplete();
+        }
       }
       if (this.ambientWasPlaying && this.ambientWasPlaying.length > 0) {
         this.ambientWasPlaying.forEach(k => window.AmbienceModule.play(k));
@@ -2459,8 +2466,12 @@ toggleTimer() {
 
     adjustTimer(deltaSecs) {
         // Works paused too: the new time is simply where the timer resumes from.
-        const newTime = this.state.timeLeft + deltaSecs;
-        if (this.state.mode === 'flow' && newTime < 0) return;
+        let newTime = this.state.timeLeft + deltaSecs;
+        if (this.state.mode === 'flow') {
+            if (this.state.timeLeft === 0 && deltaSecs < 0) return;
+            newTime = Math.max(0, newTime);
+            deltaSecs = newTime - this.state.timeLeft;
+        }
         if (this.state.mode !== 'flow' && newTime < 10) return;
 
         if (!this.state.adjustedTotal) {
@@ -2481,7 +2492,7 @@ toggleTimer() {
         this.updateRing();
         this.saveSessionState();
 
-        const mins = Math.abs(deltaSecs / 60);
+        const mins = Math.round(Math.abs(deltaSecs) / 60) || 1;
         const label = deltaSecs > 0 ? `+${mins} min added` : `−${mins} min removed`;
         this.showToast(label, 'Counted in your study time.', deltaSecs > 0 ? '⏩' : '⏪');
     },
@@ -2613,6 +2624,8 @@ restoreSessionState() {
         this.state.timeAdjustment = s.timeAdjustment || 0;
         this.state.adjustedTotal = s.adjustedTotal || null;
 
+        // Flow keeps its own elapsed time (0:00 is valid, not "use the default").
+        if (s.mode === 'flow') this.state.timeLeft = typeof s.timeLeft === 'number' ? s.timeLeft : 0;
         this.setMode(s.mode, true);
 
         if (s.mode === 'flow' && s.isRunning && s.savedAt && typeof s.timeLeft === 'number') {
@@ -3283,7 +3296,12 @@ updateTereaLights() {
         : this.state.mode === 'shortBreak'
         ? this.state.settings.short
         : this.state.settings.long) * 60;
-    const p = total > 0 ? this.state.timeLeft / total : 1;
+    let p = total > 0 ? this.state.timeLeft / total : 1;
+    if (this.state.mode === 'flow') {
+        // Count-up: lights drain once per focus length, then refill.
+        const lap = this.state.settings.work * 60;
+        p = this.state.timeLeft === 0 ? 1 : 1 - (((this.state.timeLeft % lap) || lap) / lap);
+    }
 
     // Light 0 = top, light 3 = bottom; fill from bottom (3→0) as session starts,
     // dim from top (0→3) as time passes.

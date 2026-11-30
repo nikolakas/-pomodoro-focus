@@ -162,7 +162,7 @@ window.MiniTimer = (() => {
     const b = document.getElementById('btn-mini');
     if (b) b.addEventListener('click', toggle);
     document.addEventListener('keydown', e => {
-      if (e.target.closest('input, textarea, [contenteditable="true"]')) return;
+      if (e.target.closest && e.target.closest('input, textarea, [contenteditable="true"]')) return;
       if (e.key === 'm' || e.key === 'M') { if (!e.ctrlKey && !e.metaKey && !e.altKey) toggle(); }
     });
   }
